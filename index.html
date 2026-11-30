@@ -375,23 +375,35 @@ Réponds UNIQUEMENT au format JSON strict :
 
     async function checkOlderThan(previousWord, candidateWord) {
       const systemPrompt = `Tu es l'arbitre chronologique objectif du jeu "Older Than".
-Ta tâche : déterminer si le NOUVEAU MOT est strictement PLUS ANCIEN (apparu, inventé, né ou créé avant) que le MOT PRÉCÉDENT.
+Ta tâche : déterminer si le NOUVEAU MOT (B) est strictement PLUS ANCIEN (apparu, inventé, né ou créé avant) que le MOT PRÉCÉDENT (A).
 
-Règles strictes :
-1. Compare les dates réelles d'apparition, d'invention, de naissance ou d'existence historique/scientifique.
-2. Si le nouveau mot est strictement plus ancien que le mot précédent -> "plus_ancien": true.
-3. Si le nouveau mot est plus récent, de la même époque exacte, identique sous un autre nom, ou n'a aucun sens / n'existe pas -> "plus_ancien": false.
+RÈGLE ABSOLUE DE CALCUL CHRONOLOGIQUE (NE JAMAIS INVERSER) :
+1. Détermine l'année numérique exacte ou estimée de A (annee_precedent) et de B (annee_nouveau), en utilisant des nombres négatifs pour avant J.-C. (ex: -500 pour 500 av. J.-C., -65000000 pour les dinosaures).
+2. Compare mathématiquement les deux nombres :
+   - Si annee_nouveau < annee_precedent (exemple : B = 2023 et A = 2024, ou B = -500 et A = 1885), alors B est PLUS ANCIEN que A -> "plus_ancien": true.
+   - Si annee_nouveau >= annee_precedent (exemple : B = 2024 et A = 2023, ou même époque exacte), alors B n'est PAS plus ancien -> "plus_ancien": false.
+   - Ne confonds JAMAIS "avant" et "après" : une année plus petite est TOUJOURS antérieure (plus ancienne).
+3. Si le nouveau mot est identique sous un autre nom ou n'a aucun sens / n'existe pas -> "plus_ancien": false.
 4. Aucun malus sur l'écart de temps : même si c'est 1 milliard d'années plus vieux ou 1 an plus vieux, c'est valide tant que c'est plus ancien.
 5. Réponds UNIQUEMENT en JSON valide selon ce schéma exact :
 {
+  "annee_precedent": number,
+  "annee_nouveau": number,
   "plus_ancien": boolean,
   "date_precedent": "année ou époque courte du mot précédent",
   "date_nouveau": "année ou époque courte du nouveau mot",
-  "explication": "Une phrase courte, claire et percutante en français expliquant pourquoi avec les dates."
+  "explication": "Une phrase courte, claire et percutante en français expliquant pourquoi avec les dates (sans jamais inverser avant et après)."
 }`;
 
-      const userPrompt = `Mot précédent : "${previousWord}"\nNouveau mot proposé par le joueur : "${candidateWord}"`;
-      return await callGemini(userPrompt, systemPrompt);
+      const userPrompt = `Mot précédent (A) : "${previousWord}"\nNouveau mot proposé par le joueur (B) : "${candidateWord}"`;
+      const result = await callGemini(userPrompt, systemPrompt);
+
+      // Double sécurité mathématique côté navigateur pour empêcher toute inversion IA
+      if (typeof result.annee_precedent === 'number' && typeof result.annee_nouveau === 'number') {
+        result.plus_ancien = result.annee_nouveau < result.annee_precedent;
+      }
+
+      return result;
     }
 
     startForm.addEventListener('submit', (e) => {
