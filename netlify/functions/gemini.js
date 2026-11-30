@@ -6,10 +6,10 @@ exports.handler = async (event) => {
   try {
     const { prompt, systemInstruction } = JSON.parse(event.body);
     const apiKey = process.env.GEMINI_API_KEY;
-    const models = ["gemini-3.8-flash", "gemini-3.5-flash"];
+    const models = ["gemini-3.8-flash", "gemini-3.8-pro", "gemini-3.5-flash"];
 
-    let lastResponse;
-    let lastData;
+    let lastResponse = { status: 503 };
+    let lastData = { error: { code: 503, message: "Serveurs temporairement saturés." } };
 
     for (const model of models) {
       try {
@@ -18,7 +18,7 @@ exports.handler = async (event) => {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(8000),
+            signal: AbortSignal.timeout(6500),
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -34,7 +34,7 @@ exports.handler = async (event) => {
         if (lastResponse.status === 200) break;
       } catch (fetchErr) {
         lastResponse = { status: 503 };
-        lastData = { error: { message: "Délai dépassé, nouvelle tentative..." } };
+        lastData = { error: { code: 503, message: "Délai dépassé sur " + model } };
       }
     }
 
