@@ -15,7 +15,9 @@ exports.handler = async (event) => {
     const availableModels = (listData.models || [])
       .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
       .map((m) => m.name.replace("models/", ""))
-      .filter((name) => name.includes("flash"));
+      .filter((name) => name.includes("flash") && !name.includes("lite") && !name.includes("8b"))
+      .sort()
+      .reverse();
 
     const models = availableModels.length > 0 ? availableModels : ["gemini-3.8-flash"];
 
