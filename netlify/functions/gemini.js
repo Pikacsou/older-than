@@ -5,16 +5,16 @@ exports.handler = async (event) => {
 
   try {
     const { prompt, systemInstruction } = JSON.parse(event.body);
-    const apiKey = process.env.MISTRAL_API_KEY;
+    const apiKey = process.env.OPENROUTER_API_KEY;
 
-    const response = await fetch("https://api.mistral.ai/v1/chat/completions", {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: "mistral-small-latest",
+        model: "meta-llama/llama-3.3-70b-instruct:free",
         messages: [
           { role: "system", content: systemInstruction },
           { role: "user", content: prompt }
