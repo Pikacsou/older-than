@@ -321,25 +321,34 @@
       return div.innerHTML;
     }
 
-    // Appel sécurisé vers la fonction Netlify
+    // Appel sécurisé vers la fonction Netlify avec réessai automatique en cas de pic 503
     async function callGemini(userPrompt, systemPrompt) {
-      const response = await fetch("/.netlify/functions/gemini", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: userPrompt,
-          systemInstruction: systemPrompt
-        })
-      });
+      let lastError;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const response = await fetch("/.netlify/functions/gemini", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: userPrompt,
+            systemInstruction: systemPrompt
+          })
+        });
 
-      if (!response.ok) {
-        throw new Error("Serveur occupé (trop de joueurs en même temps), réessaie dans 5 secondes.");
+        if (response.ok) {
+          const data = await response.json();
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error("Réponse IA vide");
+          return JSON.parse(text);
+        }
+
+        lastError = new Error("Serveur occupé (trop de joueurs en même temps), réessaie dans 5 secondes.");
+        if (response.status === 503 || response.status === 429) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        break;
       }
-
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error("Réponse IA vide");
-      return JSON.parse(text);
+      throw lastError;
     }
 
     async function generateRandomStart() {
