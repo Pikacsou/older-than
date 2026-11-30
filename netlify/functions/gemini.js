@@ -6,40 +6,36 @@ exports.handler = async (event) => {
   try {
     const { prompt, systemInstruction } = JSON.parse(event.body);
     const apiKey = process.env.GEMINI_API_KEY;
-
-    const listRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
-    );
-    const listData = await listRes.json();
-
-    const availableModels = (listData.models || [])
-      .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
-      .map((m) => m.name.replace("models/", ""))
-      .filter((name) => name.includes("flash") && !name.includes("lite") && !name.includes("8b"))
-      .sort()
-      .reverse();
-
-    const models = availableModels.length > 0 ? availableModels : ["gemini-3.8-flash"];
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash"];
 
     let lastResponse;
     let lastData;
 
     for (const model of models) {
-      lastResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            generationConfig: { responseMimeType: "application/json" }
-          })
-        }
-      );
+      try {
+        lastResponse = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(8000),
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.2
+              }
+            })
+          }
+        );
 
-      lastData = await lastResponse.json();
-      if (lastResponse.status === 200) break;
+        lastData = await lastResponse.json();
+        if (lastResponse.status === 200) break;
+      } catch (fetchErr) {
+        lastResponse = { status: 503 };
+        lastData = { error: { message: "Délai dépassé, nouvelle tentative..." } };
+      }
     }
 
     return {
