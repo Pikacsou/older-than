@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Older Than — Plus ancien ?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    body {
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    .dot-pulse::after {
+      content: '...';
+      animation: dots 1.2s steps(4, end) infinite;
+    }
+
+    @keyframes dots {
+      0%, 20% { content: ''; }
+      40% { content: '.'; }
+      60% { content: '..'; }
+      80%, 100% { content: '...'; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-white selection:text-black">
+
+  <!-- Top Bar -->
+  <header class="w-full max-w-2xl mx-auto px-5 pt-6 pb-2 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <span class="text-xl">⏳</span>
+      <h1 class="font-black tracking-tight text-lg uppercase">Older Than</h1>
+    </div>
+    <div class="flex items-center gap-4 text-sm mono">
+      <div class="text-neutral-400">
+        RECORD: <span id="best-score" class="text-white font-bold">0</span>
+      </div>
+      <div class="bg-neutral-900 border border-neutral-800 px-3 py-1 rounded-full">
+        SCORE: <span id="current-score" class="text-white font-bold">0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Game Area -->
+  <main class="w-full max-w-xl mx-auto px-5 my-auto py-8 flex flex-col items-center text-center">
+
+    <!-- ÉCRAN 1 : Choix du mot de départ -->
+    <div id="start-screen" class="w-full animate-pop">
+      <p class="text-neutral-400 text-sm mb-2 uppercase tracking-widest mono">Étape 1</p>
+      <h2 class="text-3xl sm:text-4xl font-black mb-3 tracking-tight">Choisis un point de départ</h2>
+      <p class="text-neutral-400 text-sm sm:text-base mb-8 max-w-md mx-auto">
+        Écris n'importe quel objet, invention, animal ou événement, puis remonte le temps étape par étape.
+      </p>
+
+      <form id="start-form" class="flex flex-col sm:flex-row gap-3 w-full">
+        <input
+          id="start-input"
+          type="text"
+          autocomplete="off"
+          required
+          class="flex-1 bg-black border-2 border-neutral-700 focus:border-white rounded-xl px-4 py-3.5 text-lg text-white placeholder-neutral-600 outline-none transition-colors"
+        />
+        <button
+          type="submit"
+          class="bg-white text-black font-bold px-7 py-3.5 rounded-xl text-lg hover:bg-neutral-200 active:scale-95 transition-all cursor-pointer"
+        >
+          Commencer
+        </button>
+      </form>
+
+      <div class="mt-6 flex items-center justify-center">
+        <button
+          type="button"
+          id="random-btn"
+          class="text-xs mono text-neutral-300 hover:text-white border border-neutral-800 hover:border-neutral-600 bg-neutral-950 px-4 py-2 rounded-lg transition-colors cursor-pointer flex items-center gap-2"
+        >
+          <span>🎲</span> <span id="random-btn-text">Aléatoire (IA)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ÉCRAN 2 : Boucle de jeu active -->
+    <div id="play-screen" class="w-full hidden flex-col items-center">
+      
+      <!-- Carte du mot actuel -->
+      <div id="current-card" class="w-full bg-neutral-950 border-2 border-neutral-800 rounded-2xl p-6 sm:p-8 mb-6 animate-pop">
+        <p class="text-xs mono uppercase tracking-widest text-neutral-500 mb-2">Qu'est-ce qui est plus ancien que...</p>
+        <div id="current-word" class="text-3xl sm:text-5xl font-black tracking-tight text-white break-words">
+          -
+        </div>
+        <div id="current-date-badge" class="mt-3 inline-block text-xs mono text-neutral-400 bg-neutral-900 border border-neutral-800 px-3 py-1 rounded-full hidden">
+        </div>
+      </div>
+
+      <!-- Zone de réponse -->
+      <form id="guess-form" class="w-full flex flex-col sm:flex-row gap-3">
+        <input
+          id="guess-input"
+          type="text"
+          placeholder="Plus ancien que ça..."
+          autocomplete="off"
+          required
+          class="flex-1 bg-black border-2 border-neutral-700 focus:border-white rounded-xl px-4 py-3.5 text-lg text-white placeholder-neutral-600 outline-none transition-colors"
+        />
+        <button
+          id="guess-btn"
+          type="submit"
+          class="bg-white text-black font-bold px-7 py-3.5 rounded-xl text-lg hover:bg-neutral-200 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Valider
+        </button>
+      </form>
+
+      <!-- État de chargement IA -->
+      <div id="loading-indicator" class="hidden mt-6 text-neutral-400 mono text-sm">
+        L'IA vérifie les archives<span class="dot-pulse"></span>
+      </div>
+
+      <!-- Feedback de la dernière manche -->
+      <div id="feedback-box" class="hidden w-full mt-5 p-4 rounded-xl border text-left text-sm animate-pop">
+      </div>
+
+      <!-- Historique de la partie en cours -->
+      <div id="history-container" class="w-full mt-8 hidden">
+        <p class="text-xs mono uppercase tracking-widest text-neutral-500 mb-3 text-left">Chronologie de la partie</p>
+        <div id="history-list" class="flex flex-col gap-2 text-left max-h-56 overflow-y-auto pr-1">
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉCRAN 3 : Game Over -->
+    <div id="gameover-screen" class="w-full hidden flex-col items-center animate-pop">
+      <div class="w-full bg-neutral-950 border-2 border-red-900/70 rounded-2xl p-6 sm:p-8 mb-6">
+        <div class="text-4xl mb-3">❌</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-red-500 mb-2">Perdu !</h2>
+        <p id="gameover-reason" class="text-neutral-300 text-sm sm:text-base mb-6 leading-relaxed">
+          Ce n'est pas plus ancien.
+        </p>
+
+        <div class="flex justify-center gap-4 border-t border-neutral-900 pt-5">
+          <div class="px-4">
+            <div class="text-xs mono text-neutral-500 uppercase">Score Final</div>
+            <div id="final-score" class="text-3xl font-black text-white mt-1">0</div>
+          </div>
+          <div class="w-px bg-neutral-900"></div>
+          <div class="px-4">
+            <div class="text-xs mono text-neutral-500 uppercase">Meilleur Score</div>
+            <div id="final-best" class="text-3xl font-black text-white mt-1">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 w-full">
+        <button
+          id="share-btn"
+          class="flex-1 bg-neutral-900 border border-neutral-700 text-white font-bold px-6 py-4 rounded-xl text-base hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer"
+        >
+          📋 Copier mon score
+        </button>
+        <button
+          id="restart-btn"
+          class="flex-1 bg-white text-black font-bold px-6 py-4 rounded-xl text-base hover:bg-neutral-200 active:scale-95 transition-all cursor-pointer"
+        >
+          Rejouer ↻
+        </button>
+      </div>
+
+      <!-- Récapitulatif complet -->
+      <div id="gameover-history" class="w-full mt-8 text-left">
+        <p class="text-xs mono uppercase tracking-widest text-neutral-500 mb-3">Ta chaîne chronologique</p>
+        <div id="gameover-history-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer minimaliste -->
+  <footer class="w-full max-w-2xl mx-auto px-5 py-5 text-center text-xs text-neutral-600 mono">
+    Older Than • Arbitré par IA • Plus ancien = +1 point
+  </footer>
+
+  <script>
+    // État du jeu
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('older_than_best') || '0', 10);
+    let currentWord = '';
+    let currentWordDate = '';
+    let usedWords = new Set();
+    let chain = [];
+    let isLoading = false;
+
+    // Éléments DOM
+    const elBestScore = document.getElementById('best-score');
+    const elCurrentScore = document.getElementById('current-score');
+
+    const startScreen = document.getElementById('start-screen');
+    const playScreen = document.getElementById('play-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+
+    const startForm = document.getElementById('start-form');
+    const startInput = document.getElementById('start-input');
+    const randomBtn = document.getElementById('random-btn');
+    const randomBtnText = document.getElementById('random-btn-text');
+
+    const currentCard = document.getElementById('current-card');
+    const currentWordEl = document.getElementById('current-word');
+    const currentDateBadge = document.getElementById('current-date-badge');
+
+    const guessForm = document.getElementById('guess-form');
+    const guessInput = document.getElementById('guess-input');
+    const guessBtn = document.getElementById('guess-btn');
+    const loadingIndicator = document.getElementById('loading-indicator');
+    const feedbackBox = document.getElementById('feedback-box');
+
+    const historyContainer = document.getElementById('history-container');
+    const historyList = document.getElementById('history-list');
+
+    const gameoverReason = document.getElementById('gameover-reason');
+    const finalScoreEl = document.getElementById('final-score');
+    const finalBestEl = document.getElementById('final-best');
+    const restartBtn = document.getElementById('restart-btn');
+    const shareBtn = document.getElementById('share-btn');
+    const gameoverHistoryList = document.getElementById('gameover-history-list');
+
+    elBestScore.textContent = bestScore;
+
+    function normalizeText(str) {
+      return str.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function updateScoreUI() {
+      elCurrentScore.textContent = score;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('older_than_best', bestScore.toString());
+        elBestScore.textContent = bestScore;
+      }
+    }
+
+    function startGame(word, estimatedDate = '') {
+      const clean = word.trim();
+      if (!clean) return;
+
+      score = 0;
+      currentWord = clean;
+      currentWordDate = estimatedDate;
+      usedWords = new Set([normalizeText(clean)]);
+      chain = [{ word: clean, date: estimatedDate || 'Point de départ', valid: true }];
+      updateScoreUI();
+
+      currentWordEl.textContent = currentWord;
+      if (currentWordDate) {
+        currentDateBadge.textContent = currentWordDate;
+        currentDateBadge.classList.remove('hidden');
+      } else {
+        currentDateBadge.classList.add('hidden');
+      }
+      feedbackBox.classList.add('hidden');
+      historyContainer.classList.add('hidden');
+      historyList.innerHTML = '';
+      guessInput.value = '';
+
+      startScreen.classList.add('hidden');
+      gameoverScreen.classList.add('hidden');
+      playScreen.classList.remove('hidden');
+      playScreen.classList.add('flex');
+
+      setTimeout(() => guessInput.focus(), 50);
+    }
+
+    function renderHistory(containerEl) {
+      containerEl.innerHTML = '';
+      [...chain].reverse().forEach((item) => {
+        const div = document.createElement('div');
+        div.className = `flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-xs mono ${
+          item.valid
+            ? 'bg-neutral-950 border-neutral-800 text-neutral-200'
+            : 'bg-red-950/30 border-red-900/60 text-red-400'
+        }`;
+        div.innerHTML = `
+          <span class="font-bold truncate pr-2">${item.valid ? '✅' : '❌'} ${escapeHtml(item.word)}</span>
+          <span class="text-neutral-500 shrink-0">${escapeHtml(item.date)}</span>
+        `;
+        containerEl.appendChild(div);
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Appel sécurisé vers la fonction Netlify
+    async function callGemini(userPrompt, systemPrompt) {
+      const response = await fetch("/.netlify/functions/gemini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: userPrompt,
+          systemInstruction: systemPrompt
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Serveur occupé (trop de joueurs en même temps), réessaie dans 5 secondes.");
+      }
+
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error("Réponse IA vide");
+      return JSON.parse(text);
+    }
+
+    async function generateRandomStart() {
+      if (isLoading) return;
+      isLoading = true;
+      randomBtn.disabled = true;
+      startInput.disabled = true;
+      randomBtnText.textContent = "Génération...";
+
+      const systemPrompt = `Tu génères un mot ou concept de départ en français pour le jeu "Older Than".
+Choisis un objet, une invention, un événement, une œuvre ou un phénomène connu, varié et intéressant (ni trop ancien ni impossible à battre, idéalement entre l'Antiquité et aujourd'hui).
+Sois créatif et évite de toujours donner les mêmes choses.
+Réponds UNIQUEMENT au format JSON strict :
+{
+  "mot": "Nom court en français (avec majuscule)",
+  "date_estimee": "Année ou époque courte (ex: 2007, 1889, -500)"
+}`;
+
+      try {
+        const result = await callGemini("Donne-moi un mot de départ original.", systemPrompt);
+        if (result && result.mot) {
+          startGame(result.mot, result.date_estimee || '');
+        }
+      } catch (err) {
+        startGame("La Tour Eiffel", "1889");
+      } finally {
+        isLoading = false;
+        randomBtn.disabled = false;
+        startInput.disabled = false;
+        randomBtnText.textContent = "Aléatoire (IA)";
+      }
+    }
+
+    async function checkOlderThan(previousWord, candidateWord) {
+      const systemPrompt = `Tu es l'arbitre chronologique objectif du jeu "Older Than".
+Ta tâche : déterminer si le NOUVEAU MOT est strictement PLUS ANCIEN (apparu, inventé, né ou créé avant) que le MOT PRÉCÉDENT.
+
+Règles strictes :
+1. Compare les dates réelles d'apparition, d'invention, de naissance ou d'existence historique/scientifique.
+2. Si le nouveau mot est strictement plus ancien que le mot précédent -> "plus_ancien": true.
+3. Si le nouveau mot est plus récent, de la même époque exacte, identique sous un autre nom, ou n'a aucun sens / n'existe pas -> "plus_ancien": false.
+4. Aucun malus sur l'écart de temps : même si c'est 1 milliard d'années plus vieux ou 1 an plus vieux, c'est valide tant que c'est plus ancien.
+5. Réponds UNIQUEMENT en JSON valide selon ce schéma exact :
+{
+  "plus_ancien": boolean,
+  "date_precedent": "année ou époque courte du mot précédent",
+  "date_nouveau": "année ou époque courte du nouveau mot",
+  "explication": "Une phrase courte, claire et percutante en français expliquant pourquoi avec les dates."
+}`;
+
+      const userPrompt = `Mot précédent : "${previousWord}"\nNouveau mot proposé par le joueur : "${candidateWord}"`;
+      return await callGemini(userPrompt, systemPrompt);
+    }
+
+    startForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (isLoading) return;
+      startGame(startInput.value);
+    });
+
+    randomBtn.addEventListener('click', generateRandomStart);
+
+    guessForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isLoading) return;
+
+      const candidate = guessInput.value.trim();
+      if (!candidate) return;
+
+      const normalizedCandidate = normalizeText(candidate);
+      if (usedWords.has(normalizedCandidate)) {
+        feedbackBox.className = "w-full mt-5 p-4 rounded-xl border border-amber-700/70 bg-amber-950/30 text-amber-300 text-left text-sm animate-pop";
+        feedbackBox.innerHTML = `⚠️ Tu as déjà utilisé <strong>${escapeHtml(candidate)}</strong> dans cette partie !`;
+        feedbackBox.classList.remove('hidden');
+        guessInput.classList.add('animate-shake');
+        setTimeout(() => guessInput.classList.remove('animate-shake'), 400);
+        return;
+      }
+
+      isLoading = true;
+      guessInput.disabled = true;
+      guessBtn.disabled = true;
+      loadingIndicator.classList.remove('hidden');
+      feedbackBox.classList.add('hidden');
+
+      try {
+        const result = await checkOlderThan(currentWord, candidate);
+
+        if (chain.length > 0 && (chain[chain.length - 1].date === 'Point de départ' || !chain[chain.length - 1].date)) {
+          chain[chain.length - 1].date = result.date_precedent;
+        }
+
+        if (result.plus_ancien) {
+          score += 1;
+          updateScoreUI();
+          usedWords.add(normalizedCandidate);
+          chain.push({ word: candidate, date: result.date_nouveau, valid: true });
+
+          currentWord = candidate;
+          currentWordDate = result.date_nouveau;
+          currentWordEl.textContent = currentWord;
+          currentDateBadge.textContent = currentWordDate;
+          currentDateBadge.classList.remove('hidden');
+
+          currentCard.classList.remove('animate-pop');
+          void currentCard.offsetWidth;
+          currentCard.classList.add('animate-pop');
+
+          feedbackBox.className = "w-full mt-5 p-4 rounded-xl border border-emerald-800/70 bg-emerald-950/30 text-emerald-300 text-left text-sm animate-pop";
+          feedbackBox.innerHTML = `✅ <strong>+1 point !</strong> ${escapeHtml(result.explication)}`;
+          feedbackBox.classList.remove('hidden');
+
+          historyContainer.classList.remove('hidden');
+          renderHistory(historyList);
+          guessInput.value = '';
+        } else {
+          chain.push({ word: candidate, date: result.date_nouveau, valid: false });
+          triggerGameOver(result.explication);
+        }
+      } catch (err) {
+        feedbackBox.className = "w-full mt-5 p-4 rounded-xl border border-red-800 bg-red-950/40 text-red-300 text-left text-sm animate-pop";
+        feedbackBox.textContent = err.message || "Erreur de connexion avec l'IA. Réessaie !";
+        feedbackBox.classList.remove('hidden');
+      } finally {
+        isLoading = false;
+        guessInput.disabled = false;
+        guessBtn.disabled = false;
+        loadingIndicator.classList.add('hidden');
+        if (!playScreen.classList.contains('hidden')) {
+          guessInput.focus();
+        }
+      }
+    });
+
+    function triggerGameOver(reasonText) {
+      playScreen.classList.add('hidden');
+      playScreen.classList.remove('flex');
+      gameoverScreen.classList.remove('hidden');
+      gameoverScreen.classList.add('flex');
+
+      gameoverReason.textContent = reasonText;
+      finalScoreEl.textContent = score;
+      finalBestEl.textContent = bestScore;
+      shareBtn.textContent = "📋 Copier mon score";
+      renderHistory(gameoverHistoryList);
+    }
+
+    shareBtn.addEventListener('click', () => {
+      const validWords = chain.filter(item => item.valid).map(item => item.word);
+      const pathPreview = validWords.length > 3
+        ? `${validWords[0]} ➔ ... ➔ ${validWords[validWords.length - 1]}`
+        : validWords.join(' ➔ ');
+      const shareText = `⏳ Older Than — Score : ${score}\n${pathPreview}\n${window.location.origin}`;
+      navigator.clipboard.writeText(shareText).then(() => {
+        shareBtn.textContent = "✅ Score copié !";
+        setTimeout(() => shareBtn.textContent = "📋 Copier mon score", 2000);
+      });
+    });
+
+    restartBtn.addEventListener('click', () => {
+      gameoverScreen.classList.add('hidden');
+      gameoverScreen.classList.remove('flex');
+      startScreen.classList.remove('hidden');
+      startInput.value = '';
+      setTimeout(() => startInput.focus(), 50);
+    });
+  </script>
+</body>
+</html>
