@@ -7,7 +7,6 @@ exports.handler = async (event) => {
     const { prompt, systemInstruction } = JSON.parse(event.body);
     const apiKey = process.env.OPENROUTER_API_KEY;
 
-    // 1. Récupère automatiquement la liste actuelle des modèles gratuits sur OpenRouter
     let freeModels = ["openrouter/free"];
     try {
       const listRes = await fetch("https://openrouter.ai/api/v1/models");
@@ -23,7 +22,6 @@ exports.handler = async (event) => {
     let lastResponse = { status: 503 };
     let lastData = { error: { message: "Aucun modèle gratuit disponible." } };
 
-    // 2. Essaie les modèles gratuits actifs jusqu'à obtenir un succès (200)
     for (const model of freeModels.slice(0, 4)) {
       lastResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -51,7 +49,6 @@ exports.handler = async (event) => {
       return { statusCode: lastResponse.status, body: JSON.stringify(lastData) };
     }
 
-    // Nettoie d'éventuelles balises ```json ... ``` renvoyées par un modèle gratuit
     let text = lastData.choices[0].message.content.trim();
     text = text.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
 
