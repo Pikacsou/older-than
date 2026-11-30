@@ -5,42 +5,36 @@ exports.handler = async (event) => {
 
   try {
     const { prompt, systemInstruction } = JSON.parse(event.body);
-    const apiKey = process.env.GEMINI_API_KEY;
-    const models = ["gemini-3.8-flash", "gemini-3.8-pro", "gemini-3.5-flash"];
+    const apiKey = process.env.MISTRAL_API_KEY;
 
-    let lastResponse = { status: 503 };
-    let lastData = { error: { code: 503, message: "Serveurs temporairement saturés." } };
+    const response = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: "mistral-small-latest",
+        messages: [
+          { role: "system", content: systemInstruction },
+          { role: "user", content: prompt }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.2
+      })
+    });
 
-    for (const model of models) {
-      try {
-        lastResponse = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(6500),
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.2
-              }
-            })
-          }
-        );
-
-        lastData = await lastResponse.json();
-        if (lastResponse.status === 200) break;
-      } catch (fetchErr) {
-        lastResponse = { status: 503 };
-        lastData = { error: { code: 503, message: "Délai dépassé sur " + model } };
-      }
+    const data = await response.json();
+    if (!response.ok) {
+      return { statusCode: response.status, body: JSON.stringify(data) };
     }
 
+    const text = data.choices?.[0]?.message?.content || "";
     return {
-      statusCode: lastResponse.status,
-      body: JSON.stringify(lastData)
+      statusCode: 200,
+      body: JSON.stringify({
+        candidates: [{ content: { parts: [{ text }] } }]
+      })
     };
   } catch (err) {
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
