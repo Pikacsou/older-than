@@ -6,7 +6,18 @@ exports.handler = async (event) => {
   try {
     const { prompt, systemInstruction } = JSON.parse(event.body);
     const apiKey = process.env.GEMINI_API_KEY;
-    const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.5-flash"];
+
+    const listRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
+    );
+    const listData = await listRes.json();
+
+    const availableModels = (listData.models || [])
+      .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
+      .map((m) => m.name.replace("models/", ""))
+      .filter((name) => name.includes("flash"));
+
+    const models = availableModels.length > 0 ? availableModels : ["gemini-3.8-flash"];
 
     let lastResponse;
     let lastData;
@@ -26,7 +37,7 @@ exports.handler = async (event) => {
       );
 
       lastData = await lastResponse.json();
-      if (lastResponse.status !== 503) break;
+      if (lastResponse.status === 200) break;
     }
 
     return {
